@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SCS-CN Interactive Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg:       #080c14;
+    --surface:  #0f1620;
+    --card:     #141e2d;
+    --border:   #1e2d42;
+    --accent:   #00d4ff;
+    --accent2:  #7c3aed;
+    --green:    #10b981;
+    --orange:   #f59e0b;
+    --red:      #ef4444;
+    --text:     #e2e8f0;
+    --muted:    #64748b;
+    --mono:     'Space Mono', monospace;
+    --sans:     'Syne', sans-serif;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:var(--sans); min-height:100vh; }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(135deg, #0a1628 0%, #0f2040 50%, #0a1628 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .logo {
+    width: 42px; height: 42px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  header h1 { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.5px; }
+  header h1 span { color: var(--accent); }
+  header p { font-size: 0.78rem; color: var(--muted); font-family: var(--mono); margin-top:2px; }
+
+  /* ── Layout ── */
+  .layout { display: grid; grid-template-columns: 320px 1fr; gap: 0; height: calc(100vh - 83px); }
+
+  /* ── Controls Panel ── */
+  .controls {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 24px 20px;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+
+  .section-title {
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  .control-group { display: flex; flex-direction: column; gap: 14px; }
+
+  .slider-row { display: flex; flex-direction: column; gap: 6px; }
+  .slider-label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 0.82rem; font-weight: 600;
+  }
+  .slider-label .val {
+    font-family: var(--mono); font-size: 0.9rem;
+    background: var(--card); border: 1px solid var(--border);
+    padding: 2px 8px; border-radius: 6px; color: var(--accent);
+    min-width: 60px; text-align: center;
+  }
+  input[type=range] {
+    -webkit-appearance: none; width: 100%; height: 5px;
+    border-radius: 3px; background: var(--border); outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px;
+    border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 8px rgba(0,212,255,0.5); cursor: pointer;
+  }
+  input[type=range].green::-webkit-slider-thumb  { background: var(--green); box-shadow: 0 0 8px rgba(16,185,129,0.5); }
+  input[type=range].orange::-webkit-slider-thumb { background: var(--orange); box-shadow: 0 0 8px rgba(245,158,11,0.5); }
+  input[type=range].purple::-webkit-slider-thumb { background: var(--accent2); box-shadow: 0 0 8px rgba(124,58,237,0.5); }
+
+  /* ── Results Metrics ── */
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .metric {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px;
+    transition: border-color 0.2s;
+  }
+  .metric:hover { border-color: var(--accent); }
+  .metric-label { font-size: 0.68rem; color: var(--muted); font-family: var(--mono); letter-spacing: 1px; text-transform:uppercase; }
+  .metric-value { font-size: 1.35rem; font-weight: 800; margin-top: 4px; font-family: var(--mono); }
+  .metric-unit  { font-size: 0.7rem; color: var(--muted); }
+
+  /* ── Land Use Selector ── */
+  .land-btns { display: flex; flex-direction: column; gap: 6px; }
+  .land-btn {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px;
+    cursor: pointer; font-family: var(--sans); font-size: 0.8rem;
+    color: var(--text); text-align: left; transition: all 0.15s;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .land-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .land-btn.active { border-color: var(--accent); background: rgba(0,212,255,0.08); color: var(--accent); }
+  .land-cn { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
+  .land-btn.active .land-cn { color: var(--accent); }
+
+  /* ── AMC Toggle ── */
+  .amc-toggle { display: flex; gap: 6px; }
+  .amc-btn {
+    flex: 1; padding: 7px 4px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--card); color: var(--muted); cursor: pointer;
+    font-family: var(--mono); font-size: 0.75rem; transition: all 0.15s;
+    text-align: center;
+  }
+  .amc-btn.active-I   { border-color:#3b82f6; background:rgba(59,130,246,0.15); color:#3b82f6; }
+  .amc-btn.active-II  { border-color:var(--orange); background:rgba(245,158,11,0.15); color:var(--orange); }
+  .amc-btn.active-III { border-color:var(--red); background:rgba(239,68,68,0.15); color:var(--red); }
+
+  /* ── Status badge ── */
+  .status-badge {
+    padding: 8px 14px; border-radius: 8px; font-size: 0.8rem; font-family: var(--mono);
+    font-weight: 700; text-align: center; letter-spacing: 0.5px;
+    transition: all 0.3s;
+  }
+
+  /* ── Chart Area ── */
+  .charts { background: var(--bg); padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
+  .tab-bar { display: flex; gap: 6px; }
+  .tab {
+    padding: 7px 18px; border-radius: 8px; cursor: pointer;
+    font-size: 0.8rem; font-weight: 600; border: 1px solid var(--border);
+    background: var(--card); color: var(--muted); transition: all 0.15s;
+  }
+  .tab.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+
+  .chart-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1; }
+  .chart-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    transition: border-color 0.2s;
+  }
+  .chart-card:hover { border-color: rgba(0,212,255,0.3); }
+  .chart-card h3 { font-size: 0.82rem; color: var(--muted); font-family: var(--mono); }
+  .chart-card canvas { flex: 1; max-height: 220px; }
+
+  /* ── Method Comparison Table ── */
+  .comparison-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; font-family: var(--mono); }
+  .comparison-table th {
+    background: rgba(0,212,255,0.1); color: var(--accent);
+    padding: 9px 12px; text-align: left; font-size: 0.72rem;
+    letter-spacing: 1px; text-transform: uppercase; border-bottom: 1px solid var(--border);
+  }
+  .comparison-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .comparison-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .diff-pos { color: var(--green); }
+  .diff-neg { color: var(--red); }
+
+  .scrollable { overflow-y: auto; max-height: 280px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🌧</div>
+  <div>
+    <h1>SCS-CN <span>Interactive</span> Dashboard</h1>
+    <p>Hydrological Runoff Modelling · Real-time Parameter Analysis</p>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ══ Controls ══ -->
+  <div class="controls">
+
+    <div>
+      <div class="section-title">Rainfall & CN</div>
+      <div class="control-group">
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Rainfall Depth (P)</span>
+            <span class="val" id="pVal">50 mm</span>
+          </div>
+          <input type="range" id="sliderP" min="0" max="200" value="50" step="1" class="green"/>
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Curve Number (CN)</span>
+            <span class="val" id="cnVal">80</span>
+          </div>
+          <input type="range" id="sliderCN" min="40" max="100" value="80" step="1"/>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Land Use Presets</div>
+      <div class="land-btns" id="landBtns">
+        <button class="land-btn" onclick="setCN(65)">🌲 Woods (good)<span class="land-cn">CN ≈ 65</span></button>
+        <button class="land-btn" onclick="setCN(78)">🌾 Pasture (fair)<span class="land-cn">CN ≈ 78</span></button>
+        <button class="land-btn active" onclick="setCN(80)">🌱 Cultivated rows<span class="land-cn">CN ≈ 80</span></button>
+        <button class="land-btn" onclick="setCN(87)">🏘 Urban residential<span class="land-cn">CN ≈ 87</span></button>
+        <button class="land-btn" onclick="setCN(95)">🏙 Urban commercial<span class="land-cn">CN ≈ 95</span></button>
+        <button class="land-btn" onclick="setCN(100)">🛣 Paved / impervious<span class="land-cn">CN = 100</span></button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Antecedent Moisture (AMC)</div>
+      <div class="amc-toggle">
+        <button class="amc-btn" id="amcI"   onclick="setAMC('I')"  >AMC-I<br><small>Dry</small></button>
+        <button class="amc-btn active-II" id="amcII"  onclick="setAMC('II')" >AMC-II<br><small>Normal</small></button>
+        <button class="amc-btn" id="amcIII" onclick="setAMC('III')">AMC-III<br><small>Wet</small></button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Live Results</div>
+      <div class="metrics">
+        <div class="metric"><div class="metric-label">S (Retention)</div><div class="metric-value" id="mS" style="color:var(--accent)">--</div><div class="metric-unit">mm</div></div>
+        <div class="metric"><div class="metric-label">Ia (Init. Abs.)</div><div class="metric-value" id="mIa" style="color:var(--orange)">--</div><div class="metric-unit">mm</div></div>
+        <div class="metric"><div class="metric-label">Q (Runoff)</div><div class="metric-value" id="mQ" style="color:var(--green)">--</div><div class="metric-unit">mm</div></div>
+        <div class="metric"><div class="metric-label">Q / P Ratio</div><div class="metric-value" id="mRatio" style="color:var(--accent2)">--</div><div class="metric-unit">%</div></div>
+        <div class="metric"><div class="metric-label">CN (Adjusted)</div><div class="metric-value" id="mCNAdj" style="color:#f472b6">--</div><div class="metric-unit">AMC adjusted</div></div>
+        <div class="metric"><div class="metric-label">Rational Q</div><div class="metric-value" id="mRat" style="color:#a78bfa">--</div><div class="metric-unit">mm (linear)</div></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Status</div>
+      <div class="status-badge" id="statusBadge">—</div>
+    </div>
+
+  </div>
+
+  <!-- ══ Charts ══ -->
+  <div class="charts">
+    <div class="tab-bar">
+      <div class="tab active" onclick="showTab('curves')">Runoff Curves</div>
+      <div class="tab" onclick="showTab('sensitivity')">CN Sensitivity</div>
+      <div class="tab" onclick="showTab('amc')">AMC Comparison</div>
+      <div class="tab" onclick="showTab('methods')">Method Comparison</div>
+    </div>
+
+    <!-- CURVES TAB -->
+    <div id="tab-curves" class="chart-panels">
+      <div class="chart-card">
+        <h3>Runoff Q vs Rainfall P  [Current CN + AMC]</h3>
+        <canvas id="chartQP"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Runoff Ratio Q/P (%) vs Rainfall P</h3>
+        <canvas id="chartRatio"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Water Balance Breakdown [Current P & CN]</h3>
+        <canvas id="chartBalance"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Marginal Runoff Rate dQ/dP (%)</h3>
+        <canvas id="chartMarginal"></canvas>
+      </div>
+    </div>
+
+    <!-- SENSITIVITY TAB -->
+    <div id="tab-sensitivity" style="display:none" class="chart-panels">
+      <div class="chart-card" style="grid-column: 1/-1; max-height:300px;">
+        <h3>CN Sensitivity — Runoff Q for CN 40–100  [Fixed P from slider]</h3>
+        <canvas id="chartSens"></canvas>
+      </div>
+      <div class="chart-card" style="grid-column: 1/-1;">
+        <h3>Sensitivity Table</h3>
+        <div class="scrollable">
+          <table class="comparison-table" id="sensTable">
+            <thead><tr><th>CN</th><th>S (mm)</th><th>Ia (mm)</th><th>Q (mm)</th><th>Q/P (%)</th><th>Condition</th></tr></thead>
+            <tbody id="sensBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- AMC TAB -->
+    <div id="tab-amc" style="display:none" class="chart-panels">
+      <div class="chart-card">
+        <h3>Runoff Q vs P — Three AMC Classes [Current CN]</h3>
+        <canvas id="chartAMC"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>AMC Comparison at Current P</h3>
+        <canvas id="chartAMCBar"></canvas>
+      </div>
+    </div>
+
+    <!-- METHODS TAB -->
+    <div id="tab-methods" style="display:none" class="chart-panels">
+      <div class="chart-card">
+        <h3>SCS-CN vs Rational Method — Runoff Q vs P</h3>
+        <canvas id="chartMethods"></canvas>
+      </div>
+      <div class="chart-card" style="grid-column:2;">
+        <h3>Method Comparison Table [Current P]</h3>
+        <div class="scrollable">
+          <table class="comparison-table" id="methodTable">
+            <thead><tr><th>Land Use</th><th>CN</th><th>C</th><th>SCS-CN Q</th><th>Rational Q</th><th>Diff</th></tr></thead>
+            <tbody id="methodBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── SCS-CN Math ──────────────────────────────────────────────────────────────
+const calcS   = CN => CN === 100 ? 0 : (25400 / CN) - 254;
+const calcQ   = (P, CN) => {
+  if (P <= 0) return 0;
+  const S = calcS(CN), Ia = 0.2 * S;
+  if (P <= Ia) return 0;
+  return Math.min((P - Ia) ** 2 / ((P - Ia) + S), P);
+};
+const amcAdjCN = (CN2, amc) => {
+  if (amc === 'II')  return CN2;
+  if (amc === 'I')   return CN2 / (2.281 - 0.01281 * CN2);
+  if (amc === 'III') return Math.min(CN2 / (0.427 + 0.00573 * CN2), 100);
+};
+const CN_TO_C = {60:0.10, 65:0.15, 70:0.25, 78:0.30, 80:0.40, 87:0.55, 90:0.60, 95:0.75, 100:0.90};
+const getCfromCN = CN => {
+  const cns = Object.keys(CN_TO_C).map(Number).sort((a,b)=>a-b);
+  for (let i = cns.length-1; i >= 0; i--) if (CN >= cns[i]) return CN_TO_C[cns[i]];
+  return 0.10;
+};
+
+// ── State ────────────────────────────────────────────────────────────────────
+let state = { P: 50, CN: 80, amc: 'II' };
+
+// ── Chart Instances ──────────────────────────────────────────────────────────
+const charts = {};
+const COLORS = {
+  accent: '#00d4ff', green: '#10b981', orange: '#f59e0b',
+  red: '#ef4444', purple: '#7c3aed', pink: '#f472b6',
+  blue: '#3b82f6',
+};
+const chartDefaults = {
+  responsive: true, maintainAspectRatio: true,
+  plugins: { legend: { labels: { color: '#94a3b8', font: { size: 10 } } } },
+  scales: {
+    x: { ticks: { color: '#64748b', font:{size:9} }, grid: { color: '#1e2d42' } },
+    y: { ticks: { color: '#64748b', font:{size:9} }, grid: { color: '#1e2d42' } },
+  }
+};
+
+function makeChart(id, cfg) {
+  const ctx = document.getElementById(id).getContext('2d');
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(ctx, { ...cfg, options: { ...chartDefaults, ...(cfg.options||{}) } });
+  return charts[id];
+}
+
+function linspace(a, b, n) {
+  const arr = []; const step = (b-a)/(n-1);
+  for(let i=0;i<n;i++) arr.push(a + i*step);
+  return arr;
+}
+
+// ── Main update ──────────────────────────────────────────────────────────────
+function update() {
+  const {P, CN, amc} = state;
+  const CNadj = amcAdjCN(CN, amc);
+  const S     = calcS(CNadj);
+  const Ia    = 0.2 * S;
+  const Q     = calcQ(P, CNadj);
+  const ratio = P > 0 ? (Q / P * 100) : 0;
+  const C     = getCfromCN(CN);
+  const Qrat  = C * P;
+
+  document.getElementById('mS').textContent     = S.toFixed(1);
+  document.getElementById('mIa').textContent    = Ia.toFixed(1);
+  document.getElementById('mQ').textContent     = Q.toFixed(2);
+  document.getElementById('mRatio').textContent = ratio.toFixed(1) + '%';
+  document.getElementById('mCNAdj').textContent = CNadj.toFixed(1);
+  document.getElementById('mRat').textContent   = Qrat.toFixed(2);
+
+  // Status
+  const badge = document.getElementById('statusBadge');
+  if (P === 0)     { badge.textContent='No Rainfall — Q = 0'; badge.style.cssText='background:rgba(100,116,139,0.15);color:#64748b;border:1px solid #334155;'; }
+  else if (P<=Ia)  { badge.textContent=`P = ${P} mm ≤ Ia = ${Ia.toFixed(1)} mm → No Runoff`; badge.style.cssText='background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid #1d4ed8;'; }
+  else             { badge.textContent=`Runoff: ${Q.toFixed(2)} mm  (${ratio.toFixed(1)}% of rainfall)`; badge.style.cssText=`background:rgba(16,185,129,0.15);color:#34d399;border:1px solid #065f46;`; }
+
+  updateCharts();
+}
+
+function updateCharts() {
+  const {P, CN, amc} = state;
+  const CNadj = amcAdjCN(CN, amc);
+  const Pvals = linspace(0, 200, 200);
+
+  // ── Tab: curves ────────────────────────────────────────────────────────────
+  const Qvals   = Pvals.map(p => calcQ(p, CNadj));
+  const ratios  = Pvals.map((p,i) => p > 0.5 ? Qvals[i]/p*100 : 0);
+  const dQdP    = Qvals.map((q,i) => i<1?0:(Qvals[i]-Qvals[i-1])/(Pvals[i]-Pvals[i-1])*100);
+
+  makeChart('chartQP', { type:'line', data:{ labels: Pvals.map(p=>p.toFixed(0)),
+    datasets:[
+      {label:'Q (SCS-CN)', data:Qvals, borderColor:COLORS.green, backgroundColor:'rgba(16,185,129,0.08)', tension:0.3, pointRadius:0, fill:true},
+      {label:'Q=P (max)', data:Pvals, borderColor:'#334155', borderDash:[5,5], pointRadius:0, tension:0},
+      {label:`Current P=${P}`, data:Pvals.map(p=>p===P?calcQ(P,CNadj):null), borderColor:COLORS.accent, pointRadius:6, pointBackgroundColor:COLORS.accent, showLine:false},
+    ]
+  }});
+
+  makeChart('chartRatio', { type:'line', data:{ labels:Pvals.map(p=>p.toFixed(0)),
+    datasets:[{label:'Q/P (%)', data:ratios, borderColor:COLORS.orange, backgroundColor:'rgba(245,158,11,0.08)', tension:0.3, pointRadius:0, fill:true}]
+  }, options:{scales:{y:{ticks:{callback:v=>v+'%',...chartDefaults.scales.y.ticks}}}}});
+
+  // Water balance donut
+  const curQ = calcQ(P, CNadj);
+  const S    = calcS(CNadj);
+  const Ia   = 0.2 * S;
+  const Finf = P > 0 ? Math.max(0, P - curQ) : 0;
+  const Qrun = curQ;
+  makeChart('chartBalance', { type:'doughnut', data:{
+    labels:['Runoff (Q)','Initial Abstraction (Ia)','Infiltration (F)'],
+    datasets:[{data: P>0?[Qrun, Math.min(Ia,P), Math.max(0,Finf-Math.min(Ia,P))]:[0,0,1],
+      backgroundColor:['rgba(16,185,129,0.8)','rgba(245,158,11,0.8)','rgba(59,130,246,0.8)'],
+      borderColor:['#10b981','#f59e0b','#3b82f6'], borderWidth:2}]
+  }, options:{plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{size:10}}}}}});
+
+  makeChart('chartMarginal', { type:'line', data:{ labels:Pvals.map(p=>p.toFixed(0)),
+    datasets:[{label:'dQ/dP (%)', data:dQdP.map(v=>Math.min(v,105)), borderColor:COLORS.purple, backgroundColor:'rgba(124,58,237,0.08)', tension:0.3, pointRadius:0, fill:true}]
+  }, options:{scales:{y:{min:0,max:110,ticks:{callback:v=>v+'%',...chartDefaults.scales.y.ticks}}}}});
+
+  // ── Tab: sensitivity ────────────────────────────────────────────────────────
+  const cnRange = linspace(40, 100, 61).map(Math.round);
+  const Qsens   = cnRange.map(cn => calcQ(P, cn));
+  makeChart('chartSens', { type:'line', data:{ labels:cnRange,
+    datasets:[{label:`Q at P=${P} mm`, data:Qsens, borderColor:COLORS.accent,
+      backgroundColor:'rgba(0,212,255,0.1)', tension:0.3, pointRadius:2, fill:true}]
+  }});
+
+  // Sensitivity table (key CN values only)
+  const keyCNs = [50,60,70,75,80,85,90,95,100];
+  const tbody = document.getElementById('sensBody');
+  tbody.innerHTML = keyCNs.map(cn => {
+    const s=calcS(cn), ia=0.2*s, q=calcQ(P,cn), r=P>0?q/P*100:0;
+    const cond = cn<65?'🌲 Natural':cn<80?'🌾 Pasture':cn<90?'🌱 Cultivated':cn<100?'🏙 Urban':'🛣 Impervious';
+    return `<tr>
+      <td>${cn}</td>
+      <td>${s.toFixed(1)}</td>
+      <td>${ia.toFixed(1)}</td>
+      <td style="color:var(--green);font-weight:700">${q.toFixed(2)}</td>
+      <td>${r.toFixed(1)}%</td>
+      <td>${cond}</td>
+    </tr>`;
+  }).join('');
+
+  // ── Tab: AMC ────────────────────────────────────────────────────────────────
+  const amcDefs = [{id:'I',color:'#3b82f6'},{id:'II',color:COLORS.orange},{id:'III',color:COLORS.red}];
+  makeChart('chartAMC', { type:'line', data:{ labels:Pvals.map(p=>p.toFixed(0)),
+    datasets: amcDefs.map(({id,color}) => {
+      const cnA = amcAdjCN(CN, id);
+      return {label:`AMC-${id} (CN=${cnA.toFixed(0)})`, data:Pvals.map(p=>calcQ(p,cnA)),
+              borderColor:color, tension:0.3, pointRadius:0};
+    })
+  }});
+
+  makeChart('chartAMCBar', { type:'bar', data:{
+    labels: ['AMC-I (Dry)', 'AMC-II (Normal)', 'AMC-III (Wet)'],
+    datasets:[{label:'Runoff Q (mm)',
+      data: amcDefs.map(({id})=>calcQ(P,amcAdjCN(CN,id))),
+      backgroundColor:['rgba(59,130,246,0.7)','rgba(245,158,11,0.7)','rgba(239,68,68,0.7)'],
+      borderColor:['#3b82f6',COLORS.orange,COLORS.red], borderWidth:2}]
+  }});
+
+  // ── Tab: methods ─────────────────────────────────────────────────────────────
+  const methods = [
+    {label:'CN=60 (Woods)',  CN:60,  C:0.10},
+    {label:'CN=80 (Cultiv)',  CN:80,  C:0.40},
+    {label:'CN=90 (Urban)',   CN:90,  C:0.55},
+    {label:'CN=100 (Paved)', CN:100, C:0.90},
+  ];
+  makeChart('chartMethods', { type:'line', data:{ labels:Pvals.map(p=>p.toFixed(0)),
+    datasets: methods.flatMap(({label,CN:cn,C},i) => [
+      {label:`SCS ${label}`, data:Pvals.map(p=>calcQ(p,cn)),
+       borderColor:[COLORS.green,COLORS.orange,COLORS.red,COLORS.accent][i], pointRadius:0, tension:0.3},
+      {label:`Rational C=${C}`, data:Pvals.map(p=>C*p),
+       borderColor:[COLORS.green,COLORS.orange,COLORS.red,COLORS.accent][i],
+       borderDash:[5,4], pointRadius:0, tension:0, borderWidth:1.4},
+    ])
+  }});
+
+  const allMethods = [
+    {label:'Woods (good)',CN:60,C:0.10},
+    {label:'Pasture',CN:75,C:0.25},
+    {label:'Cultivated',CN:80,C:0.40},
+    {label:'Urban res.',CN:87,C:0.55},
+    {label:'Urban comm.',CN:95,C:0.75},
+    {label:'Paved',CN:100,C:0.90},
+  ];
+  document.getElementById('methodBody').innerHTML = allMethods.map(({label,CN:cn,C}) => {
+    const qscs=calcQ(P,cn), qrat=C*P, diff=qscs-qrat;
+    const cls = diff > 0 ? 'diff-pos' : diff < 0 ? 'diff-neg' : '';
+    const sign = diff >= 0 ? '+' : '';
+    return `<tr>
+      <td>${label}</td>
+      <td>${cn}</td>
+      <td>${C}</td>
+      <td style="color:var(--green)">${qscs.toFixed(2)} mm</td>
+      <td style="color:var(--purple)">${qrat.toFixed(2)} mm</td>
+      <td class="${cls}">${sign}${diff.toFixed(2)} mm</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Tab switching ────────────────────────────────────────────────────────────
+function showTab(id) {
+  ['curves','sensitivity','amc','methods'].forEach(t => {
+    document.getElementById('tab-'+t).style.display = t===id ? (t==='curves'||t==='amc'||t==='sensitivity'||t==='methods' ? 'grid':'block') : 'none';
+  });
+  document.querySelectorAll('.tab').forEach((el,i) => {
+    el.classList.toggle('active', ['curves','sensitivity','amc','methods'][i]===id);
+  });
+  updateCharts();
+}
+
+// ── Slider events ────────────────────────────────────────────────────────────
+document.getElementById('sliderP').addEventListener('input', e => {
+  state.P = +e.target.value;
+  document.getElementById('pVal').textContent = state.P + ' mm';
+  update();
+});
+document.getElementById('sliderCN').addEventListener('input', e => {
+  state.CN = +e.target.value;
+  document.getElementById('cnVal').textContent = state.CN;
+  update();
+});
+
+function setCN(cn) {
+  state.CN = cn;
+  document.getElementById('sliderCN').value = cn;
+  document.getElementById('cnVal').textContent = cn;
+  document.querySelectorAll('.land-btn').forEach(b => b.classList.remove('active'));
+  event.target.closest('.land-btn').classList.add('active');
+  update();
+}
+
+function setAMC(amc) {
+  state.amc = amc;
+  ['I','II','III'].forEach(a => {
+    const el = document.getElementById('amc'+a);
+    el.className = 'amc-btn';
+    if (a===amc) el.classList.add('active-'+a);
+  });
+  update();
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+update();
+</script>
+</body>
+</html>
